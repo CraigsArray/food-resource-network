@@ -103,13 +103,33 @@ export default function AdminDashboard() {
   const [pinnedSuccess, setPinnedSuccess]         = useState(false)
   const ppf = (key, val) => setPinnedForm(prev => ({ ...prev, [key]: val }))
 
+  // ── Volunteer opportunity state (app admins only) ──────────
+  const [volOpp, setVolOpp]                   = useState(null)
+  const [volForm, setVolForm]                 = useState({
+    title: '',
+    description: '',
+    event_details: '',
+    requirements: '',
+    posted_date: new Date().toISOString().split('T')[0],
+    link_label: '',
+    link_url: '',
+    link_label_2: '',
+    link_url_2: '',
+  })
+  const [showVolSection, setShowVolSection]   = useState(true)
+  const [volSaving, setVolSaving]             = useState(false)
+  const [volRemoving, setVolRemoving]         = useState(false)
+  const [volError, setVolError]               = useState('')
+  const [volSuccess, setVolSuccess]           = useState(false)
+  const vpf = (key, val) => setVolForm(prev => ({ ...prev, [key]: val }))
+
   // ── Series / recurring-edit state ────────────────────────────
   // null = no modal open; { mode: 'edit'|'delete', post } = choice pending
   const [seriesModal,    setSeriesModal]    = useState(null)
   // 'single' = edit/update just this row; 'series' = apply to all future in series
   const [editingScope,   setEditingScope]   = useState('single')
 
-  useEffect(() => { loadPosts(); loadMapsApi(); loadPinnedPost() }, [])
+  useEffect(() => { loadPosts(); loadMapsApi(); loadPinnedPost(); loadVolunteerOpp() }, [])
   useEffect(() => { if (primaryOrgId) loadOrgData(primaryOrgId) }, [primaryOrgId])
   useEffect(() => { if (profile) setProfileForm({ full_name: profile.full_name ?? '' }) }, [profile])
 
@@ -237,6 +257,66 @@ export default function AdminDashboard() {
     // Clear form so it reads as "no active post"
     setPinnedPost(prev => prev ? { ...prev, is_active: false } : null)
     setPinnedSuccess(false)
+  }
+
+  async function loadVolunteerOpp() {
+    const { data } = await supabase
+      .from('volunteer_opportunities')
+      .select('*')
+      .order('created_at', { ascending: false })
+      .limit(1)
+      .maybeSingle()
+    setVolOpp(data ?? null)
+    if (data) {
+      setVolForm({
+        title:         data.title,
+        description:   data.description ?? '',
+        event_details: data.event_details ?? '',
+        requirements:  data.requirements ?? '',
+        posted_date:   data.posted_date,
+        link_label:    data.link_label ?? '',
+        link_url:      data.link_url ?? '',
+        link_label_2:  data.link_label_2 ?? '',
+        link_url_2:    data.link_url_2 ?? '',
+      })
+    }
+  }
+
+  async function handleVolSave(e) {
+    e.preventDefault()
+    if (!volForm.title.trim()) { setVolError('Title is required.'); return }
+    setVolSaving(true)
+    setVolError('')
+    const payload = {
+      title:         volForm.title.trim(),
+      description:   volForm.description.trim() || null,
+      event_details: volForm.event_details.trim() || null,
+      requirements:  volForm.requirements.trim() || null,
+      posted_date:   volForm.posted_date,
+      link_label:    volForm.link_label.trim() || null,
+      link_url:      volForm.link_url.trim() || null,
+      link_label_2:  volForm.link_label_2.trim() || null,
+      link_url_2:    volForm.link_url_2.trim() || null,
+      is_active:     true,
+    }
+    const { error } = volOpp
+      ? await supabase.from('volunteer_opportunities').update(payload).eq('id', volOpp.id)
+      : await supabase.from('volunteer_opportunities').insert(payload)
+    setVolSaving(false)
+    if (error) { setVolError(error.message); return }
+    setVolSuccess(true)
+    setTimeout(() => setVolSuccess(false), 3000)
+    loadVolunteerOpp()
+  }
+
+  async function handleVolRemove() {
+    if (!volOpp) return
+    if (!confirm('Remove the volunteer opportunity from the public feed?\n\nIt will be deactivated but not deleted — you can republish it by saving again.')) return
+    setVolRemoving(true)
+    await supabase.from('volunteer_opportunities').update({ is_active: false }).eq('id', volOpp.id)
+    setVolRemoving(false)
+    setVolOpp(prev => prev ? { ...prev, is_active: false } : null)
+    setVolSuccess(false)
   }
 
   function loadMapsApi() {
@@ -1232,6 +1312,102 @@ export default function AdminDashboard() {
                 <div>
                   <button type="submit" disabled={pinnedSaving} style={submitBtn}>
                     {pinnedSaving ? 'Saving…' : pinnedPost?.is_active ? '📌 Update Announcement' : '📌 Publish Announcement'}
+                  </button>
+                </div>
+              </form>
+            )}
+          </section>
+        )}
+
+        {/* ── Section 5: Volunteer Opportunity (app admins only) ─ */}
+        {isAppAdmin && (
+          <section style={sectionCard}>
+            <SectionHeader
+              title="Volunteer Opportunity"
+              icon="🤝"
+              open={showVolSection}
+              onToggle={() => setShowVolSection(v => !v)}
+            />
+            {showVolSection && (
+              <form onSubmit={handleVolSave} style={{ padding: '1.5rem', display: 'flex', flexDirection: 'column', gap: '1.25rem' }}>
+
+                {/* Active / inactive status + remove button */}
+                <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
+                  <span style={{ fontSize: '0.82rem', fontWeight: 600, color: volOpp?.is_active ? 'var(--color-success)' : 'var(--color-text-muted)' }}>
+                    {volOpp?.is_active
+                      ? '🟢 Active — currently visible on the public feed'
+                      : '⚪ No active volunteer opportunity'}
+                  </span>
+                  {volOpp?.is_active && (
+                    <button
+                      type="button"
+                      disabled={volRemoving}
+                      onClick={handleVolRemove}
+                      style={{ fontSize: '0.78rem', padding: '4px 12px', borderRadius: 8, border: '1px solid var(--color-error)', background: 'transparent', color: 'var(--color-error)', cursor: 'pointer', fontWeight: 600 }}
+                    >
+                      {volRemoving ? 'Removing…' : '✕ Remove from feed'}
+                    </button>
+                  )}
+                </div>
+
+                <Divider label="Content" />
+
+                <div>
+                  <label style={labelSt}>Title <span style={{ color: 'var(--color-error)' }}>*</span></label>
+                  <input className="form-input" required value={volForm.title} onChange={e => vpf('title', e.target.value)} placeholder="e.g. SD Food Bank — Senior Food Distribution Volunteers Needed" />
+                </div>
+
+                <div>
+                  <label style={labelSt}>Description</label>
+                  <textarea className="form-input" rows={3} value={volForm.description} onChange={e => vpf('description', e.target.value)} placeholder="Overview of the volunteer opportunity, age requirements, etc.…" style={{ resize: 'vertical' }} />
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                  <div>
+                    <label style={labelSt}>Event Details Box <span style={{ fontWeight: 400, color: 'var(--color-text-muted)' }}>(one item per line)</span></label>
+                    <textarea className="form-input" rows={4} value={volForm.event_details} onChange={e => vpf('event_details', e.target.value)} placeholder={'📍 Meridian Baptist Church\n📅 November 13, 2026 | 12:00 pm – 3:30 pm\n📌 660 S. 3rd St, El Cajon, CA 92019'} style={{ resize: 'vertical' }} />
+                  </div>
+                  <div>
+                    <label style={labelSt}>Requirements / Bullet Points <span style={{ fontWeight: 400, color: 'var(--color-text-muted)' }}>(one per line)</span></label>
+                    <textarea className="form-input" rows={4} value={volForm.requirements} onChange={e => vpf('requirements', e.target.value)} placeholder={'Closed-toe shoes required; event held outdoors\nMust be able to lift up to 40 lbs if needed\nNon-court-ordered individuals only'} style={{ resize: 'vertical' }} />
+                  </div>
+                </div>
+
+                <Divider label="Date & Links" />
+
+                <div style={{ maxWidth: 260 }}>
+                  <label style={labelSt}>Posted Date</label>
+                  <input className="form-input" type="date" value={volForm.posted_date} onChange={e => vpf('posted_date', e.target.value)} />
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                  <div>
+                    <label style={labelSt}>Link 1 Label</label>
+                    <input className="form-input" value={volForm.link_label} onChange={e => vpf('link_label', e.target.value)} placeholder="e.g. Step 1 – Create / sign in to your volunteer account" />
+                  </div>
+                  <div>
+                    <label style={labelSt}>Link 1 URL</label>
+                    <input className="form-input" type="url" value={volForm.link_url} onChange={e => vpf('link_url', e.target.value)} placeholder="https://…" />
+                  </div>
+                </div>
+
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
+                  <div>
+                    <label style={labelSt}>Link 2 Label <span style={{ fontWeight: 400, color: 'var(--color-text-muted)' }}>(optional)</span></label>
+                    <input className="form-input" value={volForm.link_label_2} onChange={e => vpf('link_label_2', e.target.value)} placeholder="e.g. Step 2 – Sign up for the event" />
+                  </div>
+                  <div>
+                    <label style={labelSt}>Link 2 URL <span style={{ fontWeight: 400, color: 'var(--color-text-muted)' }}>(optional)</span></label>
+                    <input className="form-input" type="url" value={volForm.link_url_2} onChange={e => vpf('link_url_2', e.target.value)} placeholder="https://…" />
+                  </div>
+                </div>
+
+                {volError   && <p style={{ color: 'var(--color-error)',   fontSize: '0.85rem', fontWeight: 600 }}>{volError}</p>}
+                {volSuccess && <p style={{ color: 'var(--color-success)', fontSize: '0.85rem', fontWeight: 600 }}>✓ Saved — live on the public feed.</p>}
+
+                <div>
+                  <button type="submit" disabled={volSaving} style={submitBtn}>
+                    {volSaving ? 'Saving…' : volOpp?.is_active ? '🤝 Update Volunteer Opportunity' : '🤝 Publish Volunteer Opportunity'}
                   </button>
                 </div>
               </form>

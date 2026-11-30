@@ -474,6 +474,58 @@ END;
 $$;
 
 -- ============================================================
+-- PINNED ANNOUNCEMENTS & VOLUNTEER OPPORTUNITIES
+-- Both are managed by app_admins on AdminDashboard and shown
+-- side by side on PublicFeed.
+-- ============================================================
+CREATE TABLE IF NOT EXISTS pinned_posts (
+  id          uuid        PRIMARY KEY DEFAULT uuid_generate_v4(),
+  title       text        NOT NULL,
+  description text,
+  posted_date date        NOT NULL DEFAULT CURRENT_DATE,
+  link_url    text,
+  is_active   boolean     NOT NULL DEFAULT true,
+  created_at  timestamptz NOT NULL DEFAULT timezone('utc', now())
+);
+
+ALTER TABLE pinned_posts ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "pinned_posts_select_public" ON pinned_posts;
+DROP POLICY IF EXISTS "pinned_posts_admin_all"     ON pinned_posts;
+
+CREATE POLICY "pinned_posts_select_public" ON pinned_posts
+  FOR SELECT USING (is_active = true OR is_app_admin());
+
+CREATE POLICY "pinned_posts_admin_all" ON pinned_posts
+  FOR ALL USING (is_app_admin()) WITH CHECK (is_app_admin());
+
+CREATE TABLE IF NOT EXISTS volunteer_opportunities (
+  id            uuid        PRIMARY KEY DEFAULT uuid_generate_v4(),
+  title         text        NOT NULL,
+  description   text,
+  event_details text,
+  requirements  text,
+  posted_date   date        NOT NULL DEFAULT CURRENT_DATE,
+  link_label    text,
+  link_url      text,
+  link_label_2  text,
+  link_url_2    text,
+  is_active     boolean     NOT NULL DEFAULT true,
+  created_at    timestamptz NOT NULL DEFAULT timezone('utc', now())
+);
+
+ALTER TABLE volunteer_opportunities ENABLE ROW LEVEL SECURITY;
+
+DROP POLICY IF EXISTS "volunteer_opportunities_select_public" ON volunteer_opportunities;
+DROP POLICY IF EXISTS "volunteer_opportunities_admin_all"     ON volunteer_opportunities;
+
+CREATE POLICY "volunteer_opportunities_select_public" ON volunteer_opportunities
+  FOR SELECT USING (is_active = true OR is_app_admin());
+
+CREATE POLICY "volunteer_opportunities_admin_all" ON volunteer_opportunities
+  FOR ALL USING (is_app_admin()) WITH CHECK (is_app_admin());
+
+-- ============================================================
 -- BOOTSTRAP COMMANDS (run manually after first sign-in)
 -- ============================================================
 -- Grant app-admin access:

@@ -3,7 +3,10 @@ import { supabase } from '../supabase'
 
 const AuthContext = createContext(null)
 
-const SUPER_ADMIN_EMAILS = ['clewis1337@gmail.com']
+const SUPER_ADMIN_EMAILS = [
+  'clewis1337@gmail.com',
+  'carol.lewis@elcajoncollaborative.org',
+]
 
 export function AuthProvider({ children }) {
   const [session, setSession]       = useState(null)
