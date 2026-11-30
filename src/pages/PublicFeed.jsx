@@ -284,7 +284,7 @@ export default function PublicFeed() {
   async function loadPinnedPost() {
     const { data } = await supabase
       .from('pinned_posts')
-      .select('id, title, description, posted_date, link_url')
+      .select('*')
       .eq('is_active', true)
       .order('created_at', { ascending: false })
       .limit(1)
@@ -295,7 +295,7 @@ export default function PublicFeed() {
   async function loadVolunteerOpp() {
     const { data } = await supabase
       .from('volunteer_opportunities')
-      .select('id, title, description, event_details, requirements, posted_date, link_label, link_url, link_label_2, link_url_2')
+      .select('*')
       .eq('is_active', true)
       .order('created_at', { ascending: false })
       .limit(1)
@@ -756,7 +756,20 @@ export default function PublicFeed() {
         </div>
 
         {/* Announcement & Volunteer Opportunity cards row — both admin-editable */}
-        {(pinnedPost || volunteerOpp) && (
+        {(pinnedPost || volunteerOpp) && (() => {
+          const getCardLinks = (item) => {
+            if (Array.isArray(item?.links) && item.links.length > 0) {
+              return item.links.filter(l => l?.url)
+            }
+            const legacy = []
+            if (item?.link_url)   legacy.push({ label: item.link_label || 'Learn more', url: item.link_url })
+            if (item?.link_url_2) legacy.push({ label: item.link_label_2 || 'Sign up', url: item.link_url_2 })
+            return legacy
+          }
+          const pinnedLinks = getCardLinks(pinnedPost)
+          const volLinks    = getCardLinks(volunteerOpp)
+
+          return (
           <div style={{
             display: 'grid',
             gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))',
@@ -789,9 +802,9 @@ export default function PublicFeed() {
                   <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: 'var(--color-primary)' }}>Announcement</span>
                 </div>
                 <p style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--color-text-primary)', margin: 0, lineHeight: 1.3, paddingRight: '5rem' }}>
-                  {pinnedPost.link_url ? (
+                  {pinnedLinks[0]?.url ? (
                     <a
-                      href={pinnedPost.link_url}
+                      href={pinnedLinks[0].url}
                       target="_blank"
                       rel="noopener noreferrer"
                       style={{ color: 'var(--color-text-primary)', textDecoration: 'none' }}
@@ -805,15 +818,38 @@ export default function PublicFeed() {
                     {pinnedPost.description}
                   </p>
                 )}
-                {pinnedPost.link_url && (
-                  <a
-                    href={pinnedPost.link_url}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--color-primary)', textDecoration: 'none', marginTop: 'auto', paddingTop: '0.25rem' }}
-                  >
-                    Learn more →
-                  </a>
+                {pinnedPost.event_details && (
+                  <div style={{
+                    fontSize: '0.82rem',
+                    color: 'var(--color-text-secondary)',
+                    background: isDark ? 'rgba(255,255,255,0.04)' : 'rgba(0,0,0,0.03)',
+                    borderRadius: 8,
+                    padding: '0.6rem 0.75rem',
+                    display: 'flex',
+                    flexDirection: 'column',
+                    gap: '0.2rem',
+                  }}>
+                    {pinnedPost.event_details.split('\n').filter(Boolean).map((line, i) => (
+                      <div key={i} style={i === 0 ? { fontWeight: 700, color: 'var(--color-text-primary)' } : undefined}>
+                        {line}
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {pinnedLinks.length > 0 && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: 'auto', paddingTop: '0.25rem' }}>
+                    {pinnedLinks.map((lnk, i) => (
+                      <a
+                        key={i}
+                        href={lnk.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--color-primary)', textDecoration: 'none' }}
+                      >
+                        {lnk.label || 'Learn more'} →
+                      </a>
+                    ))}
+                  </div>
                 )}
               </div>
             )}
@@ -843,7 +879,16 @@ export default function PublicFeed() {
                   <span style={{ fontSize: '0.68rem', fontWeight: 700, textTransform: 'uppercase', letterSpacing: '0.6px', color: 'var(--color-primary)' }}>Volunteer Opportunity</span>
                 </div>
                 <p style={{ fontWeight: 700, fontSize: '1rem', color: 'var(--color-text-primary)', margin: 0, lineHeight: 1.3, paddingRight: '5rem' }}>
-                  {volunteerOpp.title}
+                  {volLinks[0]?.url ? (
+                    <a
+                      href={volLinks[0].url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      style={{ color: 'var(--color-text-primary)', textDecoration: 'none' }}
+                      onMouseEnter={e => e.currentTarget.style.color = 'var(--color-primary)'}
+                      onMouseLeave={e => e.currentTarget.style.color = 'var(--color-text-primary)'}
+                    >{volunteerOpp.title}</a>
+                  ) : volunteerOpp.title}
                 </p>
                 {volunteerOpp.description && (
                   <p style={{ fontSize: '0.82rem', color: 'var(--color-text-secondary)', margin: 0, lineHeight: 1.6, whiteSpace: 'pre-line' }}>
@@ -868,42 +913,27 @@ export default function PublicFeed() {
                     ))}
                   </div>
                 )}
-                {volunteerOpp.requirements && (
-                  <ul style={{ fontSize: '0.8rem', color: 'var(--color-text-secondary)', margin: '0.1rem 0 0', paddingLeft: '1.1rem', lineHeight: 1.7 }}>
-                    {volunteerOpp.requirements.split('\n').filter(Boolean).map((item, i) => (
-                      <li key={i}>{item}</li>
-                    ))}
-                  </ul>
-                )}
-                {(volunteerOpp.link_url || volunteerOpp.link_url_2) && (
+                {volLinks.length > 0 && (
                   <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem', marginTop: 'auto', paddingTop: '0.25rem' }}>
-                    {volunteerOpp.link_url && (
+                    {volLinks.map((lnk, i) => (
                       <a
-                        href={volunteerOpp.link_url}
+                        key={i}
+                        href={lnk.url}
                         target="_blank"
                         rel="noopener noreferrer"
                         style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--color-primary)', textDecoration: 'none' }}
                       >
-                        {volunteerOpp.link_label || 'Learn more'} →
+                        {lnk.label || 'Learn more'} →
                       </a>
-                    )}
-                    {volunteerOpp.link_url_2 && (
-                      <a
-                        href={volunteerOpp.link_url_2}
-                        target="_blank"
-                        rel="noopener noreferrer"
-                        style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--color-primary)', textDecoration: 'none' }}
-                      >
-                        {volunteerOpp.link_label_2 || 'Sign up'} →
-                      </a>
-                    )}
+                    ))}
                   </div>
                 )}
               </div>
             )}
 
           </div>
-        )}
+          )
+        })()}
 
         {/* Folder tabs + Map/Calendar */}
 
@@ -978,27 +1008,36 @@ export default function PublicFeed() {
             Upcoming Events, Sorted by Date
           </h2>
           {posts.length > 0 && (
-            <select
-              translate="no"
-              className="notranslate"
-              value={feedCityFilter}
-              onChange={e => { setFeedCityFilter(e.target.value); setVisibleCount(50); }}
-              style={{
-                padding: '0.4rem 0.8rem',
-                borderRadius: 8,
-                border: '1px solid var(--color-border)',
-                background: 'var(--color-surface)',
-                color: 'var(--color-text-primary)',
-                fontSize: '0.9rem',
-                outline: 'none',
-                cursor: 'pointer'
-              }}
-            >
-              <option value="">All Cities</option>
-              {[...new Set(posts.map(p => p.city?.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map(city => (
-                <option key={city} value={city}>{city}</option>
-              ))}
-            </select>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+              <label
+                htmlFor="feed-city-filter"
+                style={{ fontSize: '0.85rem', fontWeight: 600, color: 'var(--color-text-secondary)', whiteSpace: 'nowrap' }}
+              >
+                Filter by city:
+              </label>
+              <select
+                id="feed-city-filter"
+                translate="no"
+                className="notranslate"
+                value={feedCityFilter}
+                onChange={e => { setFeedCityFilter(e.target.value); setVisibleCount(50); }}
+                style={{
+                  padding: '0.4rem 0.8rem',
+                  borderRadius: 8,
+                  border: '1px solid var(--color-border)',
+                  background: 'var(--color-surface)',
+                  color: 'var(--color-text-primary)',
+                  fontSize: '0.9rem',
+                  outline: 'none',
+                  cursor: 'pointer'
+                }}
+              >
+                <option value="">All Cities</option>
+                {[...new Set(posts.map(p => p.city?.trim()).filter(Boolean))].sort((a, b) => a.localeCompare(b)).map(city => (
+                  <option key={city} value={city}>{city}</option>
+                ))}
+              </select>
+            </div>
           )}
         </div>
 

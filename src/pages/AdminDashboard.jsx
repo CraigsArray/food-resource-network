@@ -94,7 +94,13 @@ export default function AdminDashboard() {
 
   // ── Pinned announcement state (app admins only) ────────────
   const [pinnedPost, setPinnedPost]               = useState(null)
-  const [pinnedForm, setPinnedForm]               = useState({ title: '', description: '', posted_date: new Date().toISOString().split('T')[0], link_url: '' })
+  const [pinnedForm, setPinnedForm]               = useState({
+    title: '',
+    description: '',
+    event_details: '',
+    posted_date: new Date().toISOString().split('T')[0],
+    links: [],
+  })
   const [showPinnedSection, setShowPinnedSection] = useState(true)
   const [pinnedSaving, setPinnedSaving]           = useState(false)
   const [pinnedRemoving, setPinnedRemoving]       = useState(false)
@@ -108,12 +114,8 @@ export default function AdminDashboard() {
     title: '',
     description: '',
     event_details: '',
-    requirements: '',
     posted_date: new Date().toISOString().split('T')[0],
-    link_label: '',
-    link_url: '',
-    link_label_2: '',
-    link_url_2: '',
+    links: [],
   })
   const [showVolSection, setShowVolSection]   = useState(true)
   const [volSaving, setVolSaving]             = useState(false)
@@ -205,6 +207,22 @@ export default function AdminDashboard() {
   }
 
   // ── Pinned announcement ────────────────────────────────────
+  function normalizeLinksFromRow(row) {
+    if (Array.isArray(row?.links) && row.links.length > 0) {
+      return row.links.map(l => ({ label: l?.label ?? '', url: l?.url ?? '' }))
+    }
+    const legacy = []
+    if (row?.link_url)   legacy.push({ label: row.link_label ?? '', url: row.link_url })
+    if (row?.link_url_2) legacy.push({ label: row.link_label_2 ?? '', url: row.link_url_2 })
+    return legacy
+  }
+
+  function cleanLinksForSave(links) {
+    return (links || [])
+      .map(l => ({ label: (l.label || '').trim(), url: (l.url || '').trim() }))
+      .filter(l => l.url.length > 0)
+  }
+
   async function loadPinnedPost() {
     // Admin RLS (FOR ALL) lets authenticated admins see all rows including inactive ones.
     // Get the single most-recent pinned post so the form pre-fills correctly.
@@ -217,10 +235,11 @@ export default function AdminDashboard() {
     setPinnedPost(data ?? null)
     if (data) {
       setPinnedForm({
-        title:       data.title,
-        description: data.description ?? '',
-        posted_date: data.posted_date,
-        link_url:    data.link_url ?? '',
+        title:         data.title,
+        description:   data.description ?? '',
+        event_details: data.event_details ?? '',
+        posted_date:   data.posted_date,
+        links:         normalizeLinksFromRow(data),
       })
     }
   }
@@ -230,12 +249,15 @@ export default function AdminDashboard() {
     if (!pinnedForm.title.trim()) { setPinnedError('Title is required.'); return }
     setPinnedSaving(true)
     setPinnedError('')
+    const cleanedLinks = cleanLinksForSave(pinnedForm.links)
     const payload = {
-      title:       pinnedForm.title.trim(),
-      description: pinnedForm.description.trim() || null,
-      posted_date: pinnedForm.posted_date,
-      link_url:    pinnedForm.link_url.trim() || null,
-      is_active:   true,
+      title:         pinnedForm.title.trim(),
+      description:   pinnedForm.description.trim() || null,
+      event_details: pinnedForm.event_details.trim() || null,
+      posted_date:   pinnedForm.posted_date,
+      link_url:      cleanedLinks[0]?.url || null,
+      links:         cleanedLinks,
+      is_active:     true,
     }
     const { error } = pinnedPost
       ? await supabase.from('pinned_posts').update(payload).eq('id', pinnedPost.id)
@@ -271,12 +293,8 @@ export default function AdminDashboard() {
         title:         data.title,
         description:   data.description ?? '',
         event_details: data.event_details ?? '',
-        requirements:  data.requirements ?? '',
         posted_date:   data.posted_date,
-        link_label:    data.link_label ?? '',
-        link_url:      data.link_url ?? '',
-        link_label_2:  data.link_label_2 ?? '',
-        link_url_2:    data.link_url_2 ?? '',
+        links:         normalizeLinksFromRow(data),
       })
     }
   }
@@ -286,16 +304,13 @@ export default function AdminDashboard() {
     if (!volForm.title.trim()) { setVolError('Title is required.'); return }
     setVolSaving(true)
     setVolError('')
+    const cleanedLinks = cleanLinksForSave(volForm.links)
     const payload = {
       title:         volForm.title.trim(),
       description:   volForm.description.trim() || null,
       event_details: volForm.event_details.trim() || null,
-      requirements:  volForm.requirements.trim() || null,
       posted_date:   volForm.posted_date,
-      link_label:    volForm.link_label.trim() || null,
-      link_url:      volForm.link_url.trim() || null,
-      link_label_2:  volForm.link_label_2.trim() || null,
-      link_url_2:    volForm.link_url_2.trim() || null,
+      links:         cleanedLinks,
       is_active:     true,
     }
     const { error } = volOpp
@@ -1290,19 +1305,25 @@ export default function AdminDashboard() {
 
                 <div>
                   <label style={labelSt}>Description</label>
-                  <textarea className="form-input" rows={4} value={pinnedForm.description} onChange={e => ppf('description', e.target.value)} placeholder="Details, context, or a call to action for visitors…" style={{ resize: 'vertical' }} />
+                  <textarea className="form-input" rows={3} value={pinnedForm.description} onChange={e => ppf('description', e.target.value)} placeholder="Details, context, or a call to action for visitors…" style={{ resize: 'vertical' }} />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                  <div>
-                    <label style={labelSt}>Posted Date</label>
-                    <input className="form-input" type="date" value={pinnedForm.posted_date} onChange={e => ppf('posted_date', e.target.value)} />
-                  </div>
-                  <div>
-                    <label style={labelSt}>Link / Attachment URL</label>
-                    <input className="form-input" type="url" value={pinnedForm.link_url} onChange={e => ppf('link_url', e.target.value)} placeholder="https://…" />
-                  </div>
+                <div>
+                  <label style={labelSt}>Announcement / Location Details Box <span style={{ fontWeight: 400, color: 'var(--color-text-muted)' }}>(optional, one item per line)</span></label>
+                  <textarea className="form-input" rows={4} value={pinnedForm.event_details} onChange={e => ppf('event_details', e.target.value)} placeholder={'🦃 Drive-Through Thanksgiving Meal\n📅 Thanksgiving Day | 11:00 am – 12:00 pm\n📌 1011 Main St., El Cajon, CA\nFirst Come, First Served'} style={{ resize: 'vertical' }} />
                 </div>
+
+                <Divider label="Date & Links" />
+
+                <div style={{ maxWidth: 260 }}>
+                  <label style={labelSt}>Posted Date</label>
+                  <input className="form-input" type="date" value={pinnedForm.posted_date} onChange={e => ppf('posted_date', e.target.value)} />
+                </div>
+
+                <LinksEditor
+                  links={pinnedForm.links}
+                  onChange={next => ppf('links', next)}
+                />
 
                 {pinnedError   && <p style={{ color: 'var(--color-error)',   fontSize: '0.85rem', fontWeight: 600 }}>{pinnedError}</p>}
                 {pinnedSuccess && <p style={{ color: 'var(--color-success)', fontSize: '0.85rem', fontWeight: 600 }}>✓ Saved — live on the public feed.</p>}
@@ -1360,15 +1381,9 @@ export default function AdminDashboard() {
                   <textarea className="form-input" rows={3} value={volForm.description} onChange={e => vpf('description', e.target.value)} placeholder="Overview of the volunteer opportunity, age requirements, etc.…" style={{ resize: 'vertical' }} />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                  <div>
-                    <label style={labelSt}>Event Details Box <span style={{ fontWeight: 400, color: 'var(--color-text-muted)' }}>(one item per line)</span></label>
-                    <textarea className="form-input" rows={4} value={volForm.event_details} onChange={e => vpf('event_details', e.target.value)} placeholder={'📍 Meridian Baptist Church\n📅 November 13, 2026 | 12:00 pm – 3:30 pm\n📌 660 S. 3rd St, El Cajon, CA 92019'} style={{ resize: 'vertical' }} />
-                  </div>
-                  <div>
-                    <label style={labelSt}>Requirements / Bullet Points <span style={{ fontWeight: 400, color: 'var(--color-text-muted)' }}>(one per line)</span></label>
-                    <textarea className="form-input" rows={4} value={volForm.requirements} onChange={e => vpf('requirements', e.target.value)} placeholder={'Closed-toe shoes required; event held outdoors\nMust be able to lift up to 40 lbs if needed\nNon-court-ordered individuals only'} style={{ resize: 'vertical' }} />
-                  </div>
+                <div>
+                  <label style={labelSt}>Event Details Box <span style={{ fontWeight: 400, color: 'var(--color-text-muted)' }}>(optional, one item per line — include location, time, requirements, etc.)</span></label>
+                  <textarea className="form-input" rows={5} value={volForm.event_details} onChange={e => vpf('event_details', e.target.value)} placeholder={'📍 Senior Food Distribution – Meridian Baptist Church\n📅 November 13, 2026 | 12:00 pm – 3:30 pm\n📌 660 S. 3rd St, El Cajon, CA 92019\n• Closed-toe shoes required; event held outdoors\n• Must be able to lift up to 40 lbs if needed'} style={{ resize: 'vertical' }} />
                 </div>
 
                 <Divider label="Date & Links" />
@@ -1378,27 +1393,10 @@ export default function AdminDashboard() {
                   <input className="form-input" type="date" value={volForm.posted_date} onChange={e => vpf('posted_date', e.target.value)} />
                 </div>
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                  <div>
-                    <label style={labelSt}>Link 1 Label</label>
-                    <input className="form-input" value={volForm.link_label} onChange={e => vpf('link_label', e.target.value)} placeholder="e.g. Step 1 – Create / sign in to your volunteer account" />
-                  </div>
-                  <div>
-                    <label style={labelSt}>Link 1 URL</label>
-                    <input className="form-input" type="url" value={volForm.link_url} onChange={e => vpf('link_url', e.target.value)} placeholder="https://…" />
-                  </div>
-                </div>
-
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '1rem' }}>
-                  <div>
-                    <label style={labelSt}>Link 2 Label <span style={{ fontWeight: 400, color: 'var(--color-text-muted)' }}>(optional)</span></label>
-                    <input className="form-input" value={volForm.link_label_2} onChange={e => vpf('link_label_2', e.target.value)} placeholder="e.g. Step 2 – Sign up for the event" />
-                  </div>
-                  <div>
-                    <label style={labelSt}>Link 2 URL <span style={{ fontWeight: 400, color: 'var(--color-text-muted)' }}>(optional)</span></label>
-                    <input className="form-input" type="url" value={volForm.link_url_2} onChange={e => vpf('link_url_2', e.target.value)} placeholder="https://…" />
-                  </div>
-                </div>
+                <LinksEditor
+                  links={volForm.links}
+                  onChange={next => vpf('links', next)}
+                />
 
                 {volError   && <p style={{ color: 'var(--color-error)',   fontSize: '0.85rem', fontWeight: 600 }}>{volError}</p>}
                 {volSuccess && <p style={{ color: 'var(--color-success)', fontSize: '0.85rem', fontWeight: 600 }}>✓ Saved — live on the public feed.</p>}
@@ -1626,6 +1624,75 @@ function Divider({ label }) {
     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
       <span style={{ fontSize: '0.72rem', fontWeight: 700, color: 'var(--color-text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px', whiteSpace: 'nowrap' }}>{label}</span>
       <div style={{ flex: 1, height: 1, background: 'var(--color-border)' }} />
+    </div>
+  )
+}
+
+function LinksEditor({ links = [], onChange }) {
+  function updateAt(index, key, val) {
+    const next = links.map((l, i) => i === index ? { ...l, [key]: val } : l)
+    onChange(next)
+  }
+  function removeAt(index) {
+    onChange(links.filter((_, i) => i !== index))
+  }
+  function addLink() {
+    onChange([...links, { label: '', url: '' }])
+  }
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '0.6rem' }}>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '0.5rem' }}>
+        <label style={{ ...labelSt, marginBottom: 0 }}>
+          Links <span style={{ fontWeight: 400, color: 'var(--color-text-muted)' }}>(optional — add 0 or as many as needed)</span>
+        </label>
+        <button
+          type="button"
+          onClick={addLink}
+          style={{
+            fontSize: '0.78rem', padding: '4px 12px', borderRadius: 8,
+            border: '1px solid var(--color-primary)', background: 'transparent',
+            color: 'var(--color-primary)', cursor: 'pointer', fontWeight: 600,
+          }}
+        >
+          + Add Link
+        </button>
+      </div>
+
+      {links.map((item, idx) => (
+        <div key={idx} style={{
+          display: 'grid',
+          gridTemplateColumns: '1fr 1.4fr auto',
+          gap: '0.5rem',
+          alignItems: 'center',
+        }}>
+          <input
+            className="form-input"
+            value={item.label}
+            onChange={e => updateAt(idx, 'label', e.target.value)}
+            placeholder={`Link ${idx + 1} label (optional)`}
+          />
+          <input
+            className="form-input"
+            type="url"
+            value={item.url}
+            onChange={e => updateAt(idx, 'url', e.target.value)}
+            placeholder="https://…"
+          />
+          <button
+            type="button"
+            onClick={() => removeAt(idx)}
+            title="Remove link"
+            style={{
+              padding: '0.5rem 0.7rem', borderRadius: 8,
+              border: '1px solid var(--color-border)', background: 'transparent',
+              color: 'var(--color-text-muted)', cursor: 'pointer', fontWeight: 700,
+            }}
+          >
+            ✕
+          </button>
+        </div>
+      ))}
     </div>
   )
 }

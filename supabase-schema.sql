@@ -479,13 +479,15 @@ $$;
 -- side by side on PublicFeed.
 -- ============================================================
 CREATE TABLE IF NOT EXISTS pinned_posts (
-  id          uuid        PRIMARY KEY DEFAULT uuid_generate_v4(),
-  title       text        NOT NULL,
-  description text,
-  posted_date date        NOT NULL DEFAULT CURRENT_DATE,
-  link_url    text,
-  is_active   boolean     NOT NULL DEFAULT true,
-  created_at  timestamptz NOT NULL DEFAULT timezone('utc', now())
+  id            uuid        PRIMARY KEY DEFAULT uuid_generate_v4(),
+  title         text        NOT NULL,
+  description   text,
+  event_details text,
+  posted_date   date        NOT NULL DEFAULT CURRENT_DATE,
+  link_url      text,
+  links         jsonb       NOT NULL DEFAULT '[]'::jsonb,
+  is_active     boolean     NOT NULL DEFAULT true,
+  created_at    timestamptz NOT NULL DEFAULT timezone('utc', now())
 );
 
 ALTER TABLE pinned_posts ENABLE ROW LEVEL SECURITY;
@@ -504,12 +506,8 @@ CREATE TABLE IF NOT EXISTS volunteer_opportunities (
   title         text        NOT NULL,
   description   text,
   event_details text,
-  requirements  text,
   posted_date   date        NOT NULL DEFAULT CURRENT_DATE,
-  link_label    text,
-  link_url      text,
-  link_label_2  text,
-  link_url_2    text,
+  links         jsonb       NOT NULL DEFAULT '[]'::jsonb,
   is_active     boolean     NOT NULL DEFAULT true,
   created_at    timestamptz NOT NULL DEFAULT timezone('utc', now())
 );
