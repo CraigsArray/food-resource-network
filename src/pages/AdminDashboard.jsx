@@ -1,5 +1,4 @@
 import { useEffect, useRef, useState } from 'react'
-import { Link } from 'react-router-dom'
 import { supabase } from '../supabase'
 import { useAuth } from '../contexts/AuthContext'
 import { Calendar, dateFnsLocalizer } from 'react-big-calendar'
@@ -706,7 +705,6 @@ export default function AdminDashboard() {
             </p>
           </div>
           <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
-            {isAppAdmin && <Link to="/admin/pending-providers" style={hdrBtn}>Pending Providers</Link>}
             <a href="/" style={hdrBtn}>Public Feed</a>
             <button onClick={signOut} style={{ ...hdrBtn, border: 'none', cursor: 'pointer' }}>Sign out</button>
           </div>
