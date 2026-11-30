@@ -1662,18 +1662,20 @@ function LinksEditor({ links = [], onChange }) {
       {links.map((item, idx) => (
         <div key={idx} style={{
           display: 'grid',
-          gridTemplateColumns: '1fr 1.4fr auto',
+          gridTemplateColumns: '1fr 1.35fr 28px',
           gap: '0.5rem',
           alignItems: 'center',
         }}>
           <input
             className="form-input"
+            style={{ minWidth: 0, padding: '0.45rem 0.7rem' }}
             value={item.label}
             onChange={e => updateAt(idx, 'label', e.target.value)}
             placeholder={`Link ${idx + 1} label (optional)`}
           />
           <input
             className="form-input"
+            style={{ minWidth: 0, padding: '0.45rem 0.7rem' }}
             type="url"
             value={item.url}
             onChange={e => updateAt(idx, 'url', e.target.value)}
@@ -1683,10 +1685,30 @@ function LinksEditor({ links = [], onChange }) {
             type="button"
             onClick={() => removeAt(idx)}
             title="Remove link"
+            aria-label={`Remove link ${idx + 1}`}
             style={{
-              padding: '0.5rem 0.7rem', borderRadius: 8,
-              border: '1px solid var(--color-border)', background: 'transparent',
-              color: 'var(--color-text-muted)', cursor: 'pointer', fontWeight: 700,
+              width: 28,
+              height: 28,
+              padding: 0,
+              borderRadius: '50%',
+              border: '1px solid transparent',
+              background: 'transparent',
+              color: 'var(--color-text-muted)',
+              cursor: 'pointer',
+              display: 'inline-flex',
+              alignItems: 'center',
+              justifyContent: 'center',
+              fontSize: '0.8rem',
+              lineHeight: 1,
+              transition: 'all 150ms ease',
+            }}
+            onMouseEnter={e => {
+              e.currentTarget.style.color = 'var(--color-error)'
+              e.currentTarget.style.background = 'hsla(0, 72%, 51%, 0.1)'
+            }}
+            onMouseLeave={e => {
+              e.currentTarget.style.color = 'var(--color-text-muted)'
+              e.currentTarget.style.background = 'transparent'
             }}
           >
             ✕
